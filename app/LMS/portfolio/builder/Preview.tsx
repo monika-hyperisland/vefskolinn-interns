@@ -1,116 +1,124 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { PortfolioView } from "app/components/portfolio/view/PortfolioView";
-import { mockPublicPortfolio } from "utils/portfolio/mockPortfolio";
+import { getMyGuideReturns } from "serverActions/portfolio/getMyGuideReturns";
+import type { StudentGuideReturn } from "serverActions/portfolio/guideReturns";
 import type {
   LocalDraft,
+  PortfolioTheme,
   PublicPortfolio,
   ResolvedGuideReturn,
 } from "types/portfolioTypes";
-import { getMyGuideReturns } from "serverActions/portfolio/getMyGuideReturns";
+import { mockPublicPortfolio } from "utils/portfolio/mockPortfolio";
 import styles from "./Preview.module.css";
+import EmptyState from "./EmptyState";
 
 type PreviewProps = {
   draft: LocalDraft;
+  setTheme: (theme: PortfolioTheme) => void;
+  reorderProject?: (draggedId: string, targetId: string) => void;
+  onStart?: () => void;
 };
 
-export default function Preview({ draft }: PreviewProps) {
+const THEMES = [
+  "minimal",
+  "editorial",
+  "studio",
+] as const satisfies readonly PortfolioTheme[];
+
+const isDraftEmpty = (draft: LocalDraft) => {
+  const { profile, availability, projects, contact } = draft.content;
+
+  return (
+    !profile.name.trim() &&
+    !profile.headline.trim() &&
+    !profile.tagline.trim() &&
+    !profile.about.trim() &&
+    !profile.location.trim() &&
+    profile.skills.length === 0 &&
+    profile.languages.length === 0 &&
+    !availability.openToInternships &&
+    !availability.lookingFor.trim() &&
+    projects.length === 0 &&
+    !contact.email?.trim() &&
+    !contact.linkedinUrl?.trim() &&
+    !contact.githubUrl?.trim() &&
+    !contact.cvUrl?.trim()
+  );
+};
+
+export default function Preview({
+  draft,
+  setTheme,
+  onStart,
+  reorderProject,
+}: PreviewProps) {
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [showExample, setShowExample] = useState(false);
-  const [resolvedReturns, setResolvedReturns] = useState<{
-    key: string;
-    values: Record<string, ResolvedGuideReturn>;
-  }>({ key: "", values: {} });
-  const [returnsError, setReturnsError] = useState<{
-    key: string;
-    message: string;
-  } | null>(null);
-  const references = draft.content.projects.flatMap((project) =>
-    project.source === "guideReturn"
-      ? [{ projectId: project.id, returnId: project.returnId }]
-      : []
+  const [guideReturns, setGuideReturns] = useState<StudentGuideReturn[]>([]);
+  const [resolutionError, setResolutionError] = useState<string | null>(null);
+  const references = draft.content.projects.filter(
+    (project) => project.source === "guideReturn"
   );
-  const returnIdsKey = [
-    ...new Set(references.map((reference) => reference.returnId)),
-  ]
-    .sort()
+  const referenceKey = references
+    .map((project) => project.returnId)
     .join(",");
 
   useEffect(() => {
-    if (!returnIdsKey) return;
-
     let active = true;
+
+    if (!referenceKey) {
+      return () => {
+        active = false;
+      };
+    }
+
     getMyGuideReturns()
       .then((result) => {
         if (!active) return;
-        if (!result.success) {
-          console.error(
-            "Could not load submitted projects for preview:",
-            result.message
-          );
-          setReturnsError({
-            key: returnIdsKey,
-            message:
-              "Could not load submitted project details for the preview. Your portfolio references are unchanged.",
-          });
-          return;
+        if (result.success) {
+          setGuideReturns(result.data);
+          setResolutionError(null);
+        } else {
+          setResolutionError(result.message);
         }
-        setReturnsError(null);
-        const referencedIds = new Set(returnIdsKey.split(","));
-        setResolvedReturns({
-          key: returnIdsKey,
-          values: Object.fromEntries(
-            result.data
-              .filter((item) => referencedIds.has(item.id))
-              .map((item) => [
-                item.id,
-                {
-                  title: item.projectName,
-                  description: item.description,
-                  imageUrl: item.imageUrl,
-                  projectUrl: item.projectUrl,
-                  liveVersion: item.liveVersion,
-                },
-              ])
-          ),
-        });
       })
       .catch((error: unknown) => {
-        console.error("Could not load submitted projects for preview:", error);
+        console.error("Could not resolve portfolio submissions:", error);
         if (active) {
-          setReturnsError({
-            key: returnIdsKey,
-            message:
-              "Could not load submitted project details for the preview. Your portfolio references are unchanged.",
-          });
+          setResolutionError("Could not load your submitted projects.");
         }
       });
 
     return () => {
       active = false;
     };
-  }, [returnIdsKey]);
+  }, [referenceKey]);
 
-  const previewReturns: Record<string, ResolvedGuideReturn> =
-    resolvedReturns.key === returnIdsKey
-      ? Object.fromEntries(
-          references.flatMap(({ projectId, returnId }) => {
-            const resolved = resolvedReturns.values[returnId];
-            return resolved ? [[projectId, resolved]] : [];
-          })
-        )
-      : {};
-  const previewContent: PublicPortfolio["content"] = {
-    ...draft.content,
-    projects: draft.content.projects.map((project) =>
-      project.source === "guideReturn"
-        ? { id: project.id, source: "guideReturn" }
-        : project
-    ),
-  };
+  const resolvedReturns = useMemo(() => {
+    const returnsById = new Map(
+      guideReturns.map((guideReturn) => [guideReturn.id, guideReturn])
+    );
+    return draft.content.projects.reduce<Record<string, ResolvedGuideReturn>>(
+      (resolved, reference) => {
+        if (reference.source !== "guideReturn") return resolved;
+        const guideReturn = returnsById.get(reference.returnId);
+        if (guideReturn) {
+          resolved[reference.id] = {
+            title: guideReturn.projectName,
+            description: guideReturn.description,
+            imageUrl: guideReturn.imageUrl,
+            projectUrl: guideReturn.projectUrl,
+            liveVersion: guideReturn.liveVersion,
+          };
+        }
+        return resolved;
+      },
+      {}
+    );
+  }, [guideReturns, draft.content.projects]);
 
-  // The example keeps the student's theme and accent, so a theme can be judged on a full page.
   const previewPortfolio: PublicPortfolio = showExample
     ? {
         content: {
@@ -119,14 +127,14 @@ export default function Preview({ draft }: PreviewProps) {
           accentColor: draft.content.accentColor,
         },
       }
-    : { content: previewContent, resolvedReturns: previewReturns };
+    : { content: draft.content, resolvedReturns };
+
   return (
     <section className={styles.preview} aria-label="Portfolio preview">
       <div className={styles.toolbar}>
         <div className={styles.previewLabel}>
           <span className={styles.dot} aria-hidden="true" />
           Portfolio preview
-          {/* Not in the Figma toolbar: a quiet link, so the design stays the same. */}
           <button
             type="button"
             className={styles.exampleToggle}
@@ -152,29 +160,39 @@ export default function Preview({ draft }: PreviewProps) {
           </button>
         </div>
       </div>
-
-      {returnsError?.key === returnIdsKey && (
+      {resolutionError && referenceKey && !showExample && (
         <p className={styles.resolutionError} role="alert">
-          {returnsError.message}
+          {resolutionError}
         </p>
       )}
-
       <div className={styles.previewBody}>
-        <div className={device === "mobile" ? styles.mobile : styles.desktop} data-device={device}>
-          <PortfolioView portfolio={previewPortfolio} />
+        <div
+          className={device === "mobile" ? styles.mobile : styles.desktop}
+          data-device={device}
+        >
+          {!showExample && isDraftEmpty(draft) ? (
+            <EmptyState onStart={onStart} />
+          ) : (
+            <PortfolioView
+              portfolio={previewPortfolio}
+              onReorderProjects={showExample ? undefined : reorderProject}
+            />
+          )}
         </div>
       </div>
-
-      <div className={styles.themeBar} aria-label="Preview theme options">
-        <span>Theme</span>
-        <div className={styles.themeButtons}>
-          {(["minimal","editorial", "studio"] as const).map((theme) => (
+      <div className={styles.themeBar}>
+        <span id="preview-theme-label">Theme</span>
+        <div
+          className={styles.themeButtons}
+          role="group"
+          aria-labelledby="preview-theme-label"
+        >
+          {THEMES.map((theme) => (
             <button
               type="button"
               key={theme}
-              disabled
-              className={draft.content.theme === theme ? styles.selectedTheme : undefined}
-              aria-label={`${draft.content.theme === theme ? "Selected " : ""}${theme.charAt(0).toUpperCase() + theme.slice(1)}`}
+              aria-pressed={draft.content.theme === theme}
+              onClick={() => setTheme(theme)}
             >
               {theme.charAt(0).toUpperCase() + theme.slice(1)}
             </button>

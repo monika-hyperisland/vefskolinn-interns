@@ -1,6 +1,10 @@
 "use client";
 import { useDraft } from "./builder/useDraft";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import {
+  getPortfolioUser,
+  type PortfolioUser,
+} from "serverActions/portfolio/getPortfolioUser";
 import styles from "./portfolio.module.css";
 import TopBar from "./builder/TopBar";
 import StepRail from "./builder/StepRail";
@@ -12,6 +16,20 @@ import PublishDialog from "./publish/PublishDialog";
 export default function PortfolioBuilderPage() {
   const [activeStep, setActiveStep] = useState<PortfolioStepId>("profile");
   const [publishDialogOpen, setPublishDialogOpen] = useState(false);
+  const [user, setUser] = useState<PortfolioUser | null>(null);
+
+  // The avatar in the top bar: the signed-in student's picture or initials.
+  useEffect(() => {
+    let active = true;
+    getPortfolioUser()
+      .then((result) => {
+        if (active) setUser(result);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
   const siteOrigin =
     typeof window === "undefined" ? "" : window.location.origin;
   const { 
@@ -22,10 +40,12 @@ export default function PortfolioBuilderPage() {
     canPublish,
     error,
     setTheme,
+    setAccentColor,
     addProject,
     updateProject,
     removeProject,
     updateContact,
+    reorderProject,
     isPublishing,
     publishDraftResult,
     slug,
@@ -50,6 +70,7 @@ export default function PortfolioBuilderPage() {
         onPublish={() => setPublishDialogOpen(true)}
         isPublishing={isPublishing}
         publishDisabled={!canPublish}
+        user={user}
       />
 
       <div className={styles.workspace}>
@@ -59,6 +80,7 @@ export default function PortfolioBuilderPage() {
             activeStep={activeStep}
             draft={draft}
             setTheme={setTheme}
+            setAccentColor={setAccentColor}
             profile={draft.content.profile}
             availability={draft.content.availability}
             updateProfile={updateProfile}
@@ -66,11 +88,26 @@ export default function PortfolioBuilderPage() {
             addProject={addProject}
             updateProject={updateProject}
             removeProject={removeProject}
+            reorderProject={reorderProject}
             updateContact={updateContact}
             contactReady={isLoaded && !error}
+            onStepChange={setActiveStep}
+            onPublish={() => setPublishDialogOpen(true)}
+            publishDisabled={!canPublish || isPublishing}
           />
         )}
-        {isLoaded && !error ? <Preview draft={draft} /> : <p role="status">{error || "Loading preview..."}</p>}
+
+        {isLoaded && !error ? (
+          <Preview
+            draft={draft}
+            setTheme={setTheme}
+            reorderProject={reorderProject}
+            onStart={() => setActiveStep("profile")}
+          />
+        ) : (
+          <p role="status">{error || "Loading preview..."}</p>
+        )}
+
       </div>
 
       <PublishDialog

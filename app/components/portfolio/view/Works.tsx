@@ -1,7 +1,7 @@
-import type {
-  PublicPortfolioProject,
-  ResolvedGuideReturn,
-} from "types/portfolioTypes";
+"use client";
+
+import type { PublicPortfolioProject, ResolvedGuideReturn } from "types/portfolioTypes";
+import { useDragAndDrop } from "../../../utils/dragAndDrop/useDragAndDrop";
 import { ProjectCard } from "./ProjectCard";
 import { WorksGrid, WorksHeading, WorksSection } from "./Style";
 
@@ -17,10 +17,25 @@ const columnsFor = (count: number): 1 | 2 | 3 => {
 type Props = {
   projects: PublicPortfolioProject[];
   resolvedReturns?: Record<string, ResolvedGuideReturn>;
+  onReorderProjects?: (draggedId: string, targetId: string) => void;
 };
 
-export const Works = ({ projects, resolvedReturns }: Props) => {
-  // A portfolio without projects shows no empty section.
+export const Works = ({
+  projects,
+  resolvedReturns,
+  onReorderProjects,
+}: Props) => {
+  const {
+    handleDragStart,
+    handleDragOver,
+    handleDrop,
+    handleDragEnd,
+    handlePointerDown,
+    handlePointerMove,
+    handlePointerUp,
+    handlePointerCancel,
+  } = useDragAndDrop(onReorderProjects ?? (() => {}));
+
   if (projects.length === 0) return null;
 
   return (
@@ -32,6 +47,30 @@ export const Works = ({ projects, resolvedReturns }: Props) => {
             key={project.id}
             project={project}
             resolvedReturns={resolvedReturns}
+            onDragStartProject={
+              onReorderProjects
+                ? () => handleDragStart(project.id)
+                : undefined
+            }
+            onDragEndProject={onReorderProjects ? handleDragEnd : undefined}
+            onDragOverProject={onReorderProjects ? handleDragOver : undefined}
+            onDropProject={
+              onReorderProjects ? () => handleDrop(project.id) : undefined
+            }
+            onPointerDownProject={
+              onReorderProjects
+                ? (event) => handlePointerDown(project.id, event)
+                : undefined
+            }
+            onPointerMoveProject={
+              onReorderProjects ? handlePointerMove : undefined
+            }
+            onPointerUpProject={
+              onReorderProjects ? handlePointerUp : undefined
+            }
+            onPointerCancelProject={
+              onReorderProjects ? handlePointerCancel : undefined
+            }
           />
         ))}
       </WorksGrid>

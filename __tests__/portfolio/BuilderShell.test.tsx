@@ -1,9 +1,11 @@
 import { upload } from "@vercel/blob/client";
 import { mockLocalDraft } from "utils/portfolio/mockPortfolio";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import PortfolioBuilderPage from "../../app/LMS/portfolio/page";
 import { publishPortfolio } from "serverActions/portfolio/publish";
+import { getPortfolioAvatar } from "serverActions/portfolio/getPortfolioAvatar";
+import { getPortfolioUser } from "serverActions/portfolio/getPortfolioUser";
 import ProjectsStep from "../../app/LMS/portfolio/steps/ProjectsStep";
 import type { PortfolioProject } from "../../types/portfolioTypes";
 
@@ -20,6 +22,10 @@ jest.mock("serverActions/portfolio/getPortfolioStudentId", () => ({
 
 jest.mock("serverActions/portfolio/getPortfolioAvatar", () => ({
   getPortfolioAvatar: jest.fn().mockResolvedValue(null),
+}));
+
+jest.mock("serverActions/portfolio/getPortfolioUser", () => ({
+  getPortfolioUser: jest.fn().mockResolvedValue({ name: "Anna Jónsdóttir", avatarUrl: null }),
 }));
 
 jest.mock("serverActions/portfolio/getMyGuideReturns", () => ({
@@ -54,9 +60,128 @@ describe("Portfolio Builder shell", () => {
     fireEvent.change(screen.getByLabelText("Role / headline"), { target: { value: "My live headline" } });
     expect(screen.getByText("My live headline")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Projects" }));
-    await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
+    await screen.findByText("Guide project");
     fireEvent.click(screen.getByRole("button", { name: "Profile" }));
     expect(screen.getByLabelText("Role / headline")).toHaveValue("My live headline");
+  });
+
+  test("updates the accent color from HEX input or the color picker", async () => {
+    localStorage.clear();
+    render(<PortfolioBuilderPage />);
+    await screen.findByText("Not published yet");
+    fireEvent.change(screen.getByLabelText("Role / headline"), {
+      target: { value: "Designer" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Theme" }));
+    const trigger = screen.getByRole("button", { name: /accent colour picker/i });
+    fireEvent.click(trigger);
+
+    const dialog = screen.getByRole("dialog", { name: "Accent colour picker" });
+    const hexInput = screen.getByRole("textbox", { name: "Accent color HEX value" });
+    const preview = screen.getByLabelText("Portfolio preview");
+    const portfolioPreview = preview.querySelector<HTMLElement>("[style]");
+    expect(within(dialog).getByText(/Accent on white/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Accent on black/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Black text on accent.*normal text/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Accent on Minimal background/)).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.change(hexInput, { target: { value: "#12AB34" } });
+      await Promise.resolve();
+    });
+    expect(portfolioPreview?.style.getPropertyValue("--portfolio-accent")).toBe("#12ab34");
+    await waitFor(() => {
+      const saved = JSON.parse(localStorage.getItem("portfolio-draft:test-student") || "{}");
+      expect(saved.content?.accentColor).toBe("#12ab34");
+    });
+
+    fireEvent.change(hexInput, { target: { value: "#12AB3" } });
+    expect(screen.getByRole("alert")).toHaveTextContent("Use a valid 6-digit HEX color.");
+    expect(portfolioPreview?.style.getPropertyValue("--portfolio-accent")).toBe("#12ab34");
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Use #6558eb" }));
+    expect(hexInput).toHaveValue("#6558eb");
+    expect(portfolioPreview?.style.getPropertyValue("--portfolio-accent")).toBe("#6558eb");
+
+    fireEvent.change(within(dialog).getByRole("slider", { name: "Hue" }), {
+      target: { value: "120" },
+    });
+    const hueAdjustedColor = (hexInput as HTMLInputElement).value;
+    expect(hueAdjustedColor).not.toBe("#6558eb");
+    expect(portfolioPreview?.style.getPropertyValue("--portfolio-accent")).toBe(hueAdjustedColor);
+    await waitFor(() => {
+      const saved = JSON.parse(localStorage.getItem("portfolio-draft:test-student") || "{}");
+      expect(saved.content?.accentColor).toBe(hueAdjustedColor);
+    });
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close colour picker" }));
+    expect(screen.queryByRole("dialog", { name: "Accent colour picker" })).toBeNull();
+    expect(trigger).toHaveFocus();
+  });
+
+  test("returns focus to the accent button when the picker closes with Escape or outside click", async () => {
+    localStorage.clear();
+    render(<PortfolioBuilderPage />);
+    await screen.findByText("Not published yet");
+    fireEvent.click(screen.getByRole("button", { name: "Theme" }));
+    const trigger = screen.getByRole("button", { name: /accent colour picker/i });
+
+    fireEvent.click(trigger);
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Accent color HEX value" }), {
+      key: "Escape",
+    });
+    expect(screen.queryByRole("dialog", { name: "Accent colour picker" })).toBeNull();
+    expect(trigger).toHaveFocus();
+
+    fireEvent.click(trigger);
+    const studioRadio = screen.getByRole("radio", { name: /studio/i });
+    studioRadio.focus();
+    fireEvent.click(studioRadio);
+    expect(screen.queryByRole("dialog", { name: "Accent colour picker" })).toBeNull();
+    expect(studioRadio).toHaveFocus();
+  });
+
+  test("checks black text at 4.5:1 and accent text on the selected theme background", async () => {
+    localStorage.clear();
+    render(<PortfolioBuilderPage />);
+    await screen.findByText("Not published yet");
+    fireEvent.click(screen.getByRole("button", { name: "Theme" }));
+    fireEvent.click(screen.getByRole("radio", { name: /editorial/i }));
+    const trigger = screen.getByRole("button", { name: /accent colour picker/i });
+    fireEvent.click(trigger);
+
+    const dialog = screen.getByRole("dialog", { name: "Accent colour picker" });
+    const hexInput = screen.getByRole("textbox", { name: "Accent color HEX value" });
+    await act(async () => {
+      fireEvent.change(hexInput, { target: { value: "#E7E7E4" } });
+      await Promise.resolve();
+    });
+    expect(
+      within(dialog).getByText(/Accent on Editorial background 1\.0:1 — Needs stronger contrast/)
+    ).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.change(hexInput, { target: { value: "#737373" } });
+      await Promise.resolve();
+    });
+    expect(
+      within(dialog).getByText(/Black text on accent 4\.4:1 — Needs stronger contrast for normal text/)
+    ).toBeInTheDocument();
+
+    const studioRadio = screen.getByRole("radio", { name: /studio/i });
+    studioRadio.focus();
+    fireEvent.click(studioRadio);
+    expect(studioRadio).toHaveFocus();
+    fireEvent.click(trigger);
+    await act(async () => {
+      fireEvent.change(screen.getByRole("textbox", { name: "Accent color HEX value" }), {
+        target: { value: "#19181B" },
+      });
+      await Promise.resolve();
+    });
+    expect(
+      screen.getByText(/Accent on Studio background 1\.0:1 — Needs stronger contrast/)
+    ).toBeInTheDocument();
   });
 
   test("saves uploaded CV in the draft and restores it after reopening", async () => {
@@ -116,6 +241,7 @@ describe("Portfolio Builder shell", () => {
           removeProject={(id) =>
             setProjects((current) => current.filter((project) => project.id !== id))
           }
+          reorderProject={jest.fn()}
         />
       );
     }
@@ -172,6 +298,7 @@ describe("Portfolio Builder shell", () => {
               current.filter((project) => project.id !== id)
             )
           }
+          reorderProject={() => {}}
         />
       );
     }
@@ -214,7 +341,7 @@ describe("Portfolio Builder shell", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Projects" }));
     expect(screen.getByRole("heading", { name: "Choose your best work" })).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
+    await screen.findByText("Guide project");
     expect(
       screen.getByRole("button", { name: /Add your own project/i })
     ).toBeInTheDocument();
@@ -230,7 +357,12 @@ describe("Portfolio Builder shell", () => {
     expect(screen.getByText("Dark, high contrast")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: /studio/i }));
     expect(screen.getByRole("radio", { name: /studio/i })).toBeChecked();
-    expect(screen.getByRole("button", { name: "Selected Studio" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Studio", pressed: true })).toBeInTheDocument();
+    // The theme buttons under the preview change the theme too, and the Theme step follows.
+    fireEvent.click(screen.getByRole("button", { name: "Editorial" }));
+    expect(screen.getByRole("button", { name: "Editorial", pressed: true })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Studio", pressed: false })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /editorial/i })).toBeChecked();
     expect(screen.getByText("Step 3 of 4")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Contact" }));
@@ -239,8 +371,48 @@ describe("Portfolio Builder shell", () => {
     expect(screen.getByText("Step 4 of 4")).toBeInTheDocument();
   });
 
+  test("Next goes through the steps, scrolls the panel up and focuses the new heading", async () => {
+    // jsdom has no scrollIntoView.
+    const scrollIntoView = jest.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    render(<PortfolioBuilderPage />);
+    await screen.findByText("Not published yet");
+
+    fireEvent.click(screen.getByRole("button", { name: "Next: Projects" }));
+    expect(screen.getByRole("heading", { name: "Choose your best work" })).toHaveFocus();
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "start" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Next: Theme" }));
+    expect(screen.getByRole("heading", { name: "Pick a look" })).toHaveFocus();
+
+    fireEvent.click(screen.getByRole("button", { name: "Next: Contact" }));
+    expect(screen.getByRole("heading", { name: "Help them reach you" })).toHaveFocus();
+    expect(screen.queryByRole("button", { name: /^Next:/ })).not.toBeInTheDocument();
+  });
+
+  test("the last step's Publish button opens the publish dialog", async () => {
+    Element.prototype.scrollIntoView = jest.fn();
+    render(<PortfolioBuilderPage />);
+    await screen.findByText("Not published yet");
+    fireEvent.click(screen.getByRole("button", { name: "Contact" }));
+
+    const panel = screen.getByRole("region", { name: "Portfolio step settings" });
+    fireEvent.click(within(panel).getByRole("button", { name: "Publish portfolio" }));
+
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
   test("renders the real PortfolioView and switches device widths", async () => {
-    localStorage.setItem("portfolio-draft:test-student", JSON.stringify({ ...mockLocalDraft, basedOn: null, content: { ...mockLocalDraft.content, theme: "minimal", projects: [{ ...mockLocalDraft.content.projects[0], title: "My saved project" }] } }));
+    const savedDraft = {
+      ...mockLocalDraft,
+      basedOn: null,
+      content: {
+        ...mockLocalDraft.content,
+        theme: "minimal",
+        projects: [{ ...mockLocalDraft.content.projects[0], title: "My saved project" }],
+      },
+    };
+    localStorage.setItem("portfolio-draft:test-student", JSON.stringify(savedDraft));
     const { container } = render(<PortfolioBuilderPage />);
     await screen.findByText("Not published yet");
 
@@ -269,12 +441,60 @@ describe("Portfolio Builder shell", () => {
     fireEvent.click(desktop);
     expect(desktop).toHaveAttribute("aria-pressed", "true");
     expect(container.querySelector('[data-device="desktop"]')).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Selected Minimal" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Minimal", pressed: true })).toBeInTheDocument();
+  });
+
+  test("shows the signed-in student's initials in the top bar", async () => {
+    render(<PortfolioBuilderPage />);
+    await screen.findByText("Not published yet");
+    const avatar = screen.getByTestId("builder-avatar");
+    await waitFor(() => expect(avatar).toHaveTextContent("AJ"));
+  });
+
+  test("shows the signed-in student's picture in the top bar", async () => {
+    (getPortfolioUser as jest.Mock).mockResolvedValueOnce({
+      name: "Anna Jónsdóttir",
+      avatarUrl: "https://example.com/anna.png",
+    });
+    render(<PortfolioBuilderPage />);
+    expect(await screen.findByAltText("Anna Jónsdóttir's picture")).toBeInTheDocument();
   });
 
   test("shows Not published yet when no portfolio exists", async () => {
     render(<PortfolioBuilderPage />);
     expect(await screen.findByText("Not published yet")).toBeInTheDocument();
+  });
+
+  test("shows a first-time empty state and starts profile editing", async () => {
+    let resolveAvatar!: (avatar: string) => void;
+    const avatarResponse = new Promise<string>((resolve) => {
+      resolveAvatar = resolve;
+    });
+    jest.mocked(getPortfolioAvatar).mockClear().mockReturnValueOnce(avatarResponse);
+    render(<PortfolioBuilderPage />);
+    await waitFor(() => expect(getPortfolioAvatar).toHaveBeenCalled());
+    await act(async () => {
+      resolveAvatar("https://example.com/lms-avatar.png");
+      await avatarResponse;
+    });
+    await screen.findByText("Not published yet");
+    expect(
+      screen.getByRole("heading", {
+        name: "Welcome! Your portfolio is empty.",
+      })
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Start with your profile" }));
+    expect(screen.getByRole("heading", { name: "Tell your story" })).toBeInTheDocument();
+  });
+
+  test("Preview opens the draft preview in a new tab", async () => {
+    render(<PortfolioBuilderPage />);
+    await screen.findByText("Not published yet");
+    const preview = screen.getByRole("link", { name: "Preview" });
+    expect(preview).toHaveAttribute("href", "/LMS/portfolio/preview");
+    expect(preview).toHaveAttribute("target", "_blank");
+    expect(preview).toHaveAttribute("rel", "noopener");
   });
 
   test("opens the publish dialog and publishes with the selected visibility", async () => {

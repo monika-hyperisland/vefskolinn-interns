@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { PublicPortfolio } from "types/portfolioTypes";
 import { Header, type PortfolioTab } from "./Header";
-import { Container, Main, Page} from "./Style";
+import { Container, Main, Page } from "./Style";
 import { Hero } from "./Hero";
 import { Works } from "./Works";
 import { Footer } from "./Footer";
@@ -13,9 +13,10 @@ import { portfolioMono, portfolioSans, portfolioSerif } from "./fonts";
 
 type Props = {
   portfolio: PublicPortfolio;
+  onReorderProjects?: (draggedId: string, targetId: string) => void;
 };
 
-export const PortfolioView = ({ portfolio }: Props) => {
+export const PortfolioView = ({ portfolio, onReorderProjects }: Props) => {
   const [activeTab, setActiveTab] = useState<PortfolioTab>("work");
   const scrollToContact = () => {
     document.getElementById("contact")?.scrollIntoView({ behavior: "smooth" });
@@ -43,11 +44,13 @@ export const PortfolioView = ({ portfolio }: Props) => {
             <Works
               projects={portfolio.content.projects}
               resolvedReturns={portfolio.resolvedReturns}
+              onReorderProjects={onReorderProjects}
             />
           ) : (
-            <About 
-              profile={portfolio.content.profile} 
-              availability={portfolio.content.availability} />
+            <About
+              profile={portfolio.content.profile}
+              availability={portfolio.content.availability}
+            />
           )}
         </Container>
       </Main>
