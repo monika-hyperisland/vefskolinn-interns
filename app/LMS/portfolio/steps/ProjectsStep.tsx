@@ -1,13 +1,19 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ImageUploadField } from "UIcomponents/imageUpload/ImageUploadField";
 import styles from "./ProjectsStep.module.css";
-import type { PortfolioProject } from "types/portfolioTypes";
+import type {
+  CustomPortfolioProject,
+  PortfolioProject,
+} from "types/portfolioTypes";
+import { getMyGuideReturns } from "serverActions/portfolio/getMyGuideReturns";
+import type { StudentGuideReturn } from "serverActions/portfolio/guideReturns";
+import SubmissionPicker from "./SubmissionPicker";
 
 type ProjectsStepProps = {
   projects: PortfolioProject[];
-  addProject: () => void;
-  updateProject: (id: string, changes: Partial<PortfolioProject>) => void;
+  addProject: (project?: PortfolioProject) => void;
+  updateProject: (id: string, project: PortfolioProject) => void;
   removeProject: (id: string) => void;
 };
 
@@ -17,40 +23,97 @@ export default function ProjectsStep({
   updateProject: updateDraftProject,
   removeProject,
 }: ProjectsStepProps) {
+  const [guideReturns, setGuideReturns] = useState<StudentGuideReturn[]>([]);
+  const [isLoadingReturns, setIsLoadingReturns] = useState(true);
+  const [returnsError, setReturnsError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    getMyGuideReturns()
+      .then((result) => {
+        if (!active) return;
+        if (!result.success) {
+          setReturnsError(result.message);
+          return;
+        }
+        setGuideReturns(result.data);
+      })
+      .catch((error: unknown) => {
+        console.error("Could not load submitted projects:", error);
+        if (active) {
+          setReturnsError("Could not load your submitted projects.");
+        }
+      })
+      .finally(() => {
+        if (active) setIsLoadingReturns(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const customProjects = projects.filter(
+    (project): project is CustomPortfolioProject =>
+      project.source !== "guideReturn"
+  );
+
   return (
     <form className={styles.form} onSubmit={(e) => e.preventDefault()}>
-      <div className={styles.projectsList}>
-        {projects.map((project, index) => (
-          <ProjectCard
-            key={project.id}
-            project={project}
-            index={index}
-            updateProject={updateDraftProject}
-            removeProject={removeProject}
-          />
-        ))}
-      </div>
+      <SubmissionPicker
+        submissions={guideReturns}
+        projects={projects}
+        isLoading={isLoadingReturns}
+        error={returnsError}
+        onAdd={(returnId) =>
+          addProject({
+            id: crypto.randomUUID(),
+            source: "guideReturn",
+            returnId,
+          })
+        }
+        onRemove={removeProject}
+      />
 
-      {projects.length < 6 && (
-        <button type="button" onClick={addProject} className={styles.addProjectButton}>
-          + Add Project
-        </button>
-      )}
+      <section className={styles.customProjects} aria-labelledby="custom-projects-title">
+        <div className={styles.customProjectsHeading}>
+          <h2 id="custom-projects-title">Your own projects</h2>
+        </div>
+        <div className={styles.projectsList}>
+          {customProjects.map((project) => {
+            return (
+              <ProjectCard
+                key={project.id}
+                project={project}
+                index={projects.findIndex((item) => item.id === project.id)}
+                updateProject={updateDraftProject}
+                removeProject={removeProject}
+              />
+            );
+          })}
+        </div>
 
-      {projects.length === 6 && (
-        <p className={styles.maxProjects}>Maximum 6 projects reached</p>
-      )}
+        {projects.length < 6 && (
+          <button
+            type="button"
+            onClick={() => addProject()}
+            className={styles.addProjectButton}
+          >
+            + Add your own project
+          </button>
+        )}
 
-      <p className={styles.draftNote}>
-        Your projects are saved automatically in this browser. They are not
-        public until you publish your portfolio.
-      </p>
+        {projects.length === 6 && (
+          <p className={styles.maxProjects}>Maximum 6 projects reached</p>
+        )}
+      </section>
     </form>
   );
 }
 
 type ProjectCardProps = {
-  project: PortfolioProject;
+  project: CustomPortfolioProject;
   index: number;
   updateProject: ProjectsStepProps["updateProject"];
   removeProject: ProjectsStepProps["removeProject"];
@@ -64,12 +127,11 @@ function ProjectCard({
 }: ProjectCardProps) {
   const [newTechnology, setNewTechnology] = useState("");
 
-  const updateProject = <K extends keyof PortfolioProject,>(
-    id: string,
+  const updateProject = <K extends keyof CustomPortfolioProject>(
     field: K,
-    value: PortfolioProject[K]
+    value: CustomPortfolioProject[K]
   ) => {
-    updateDraftProject(id, { [field]: value } as Partial<PortfolioProject>);
+    updateDraftProject(project.id, { ...project, [field]: value });
   };
 
   const addTechnology = () => {
@@ -78,14 +140,13 @@ function ProjectCard({
       tech &&
       !project.technologies.some((t) => t.toLowerCase() === tech.toLowerCase())
     ) {
-      updateProject(project.id, "technologies", [...project.technologies, tech]);
+      updateProject("technologies", [...project.technologies, tech]);
       setNewTechnology("");
     }
   };
 
   const removeTechnology = (tech: string) => {
     updateProject(
-      project.id,
       "technologies",
       project.technologies.filter((t) => t !== tech)
     );
@@ -106,21 +167,20 @@ function ProjectCard({
           Remove project
         </button>
       </div>
-
       <ImageUploadField
         id={`project-image-${project.id}`}
         prefix={`portfolio-project-${index}`}
         label="Project image"
         description="JPG or PNG · wide images work best"
         value={project.imageUrl || ""}
-        onChange={(url) => updateProject(project.id, "imageUrl", url || null)}
+        onChange={(url) => updateProject("imageUrl", url || null)}
       />
 
       <label className={styles.field}>
         <span>Project title</span>
         <input
           value={project.title}
-          onChange={(e) => updateProject(project.id, "title", e.target.value)}
+          onChange={(e) => updateProject("title", e.target.value)}
           placeholder="Name of your project"
         />
       </label>
@@ -130,7 +190,7 @@ function ProjectCard({
         <textarea
           rows={3}
           value={project.description}
-          onChange={(e) => updateProject(project.id, "description", e.target.value)}
+          onChange={(e) => updateProject("description", e.target.value)}
           placeholder="What did you build? What was your role?"
         />
       </label>
@@ -179,7 +239,7 @@ function ProjectCard({
           <input
             type="url"
             value={project.liveUrl ?? ""}
-            onChange={(e) => updateProject(project.id, "liveUrl", e.target.value)}
+            onChange={(e) => updateProject("liveUrl", e.target.value)}
             placeholder="https://project.com"
           />
         </label>
@@ -188,7 +248,7 @@ function ProjectCard({
           <input
             type="url"
             value={project.githubUrl ?? ""}
-            onChange={(e) => updateProject(project.id, "githubUrl", e.target.value)}
+            onChange={(e) => updateProject("githubUrl", e.target.value)}
             placeholder="https://github.com/user/repo"
           />
         </label>

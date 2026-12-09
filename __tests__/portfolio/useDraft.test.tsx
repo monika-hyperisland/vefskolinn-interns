@@ -417,18 +417,25 @@ describe("useDraft", () => {
     expect(result.current.draft.content.projects).toHaveLength(1);
 
     // Get the ID of the newly created project
-    const projectId = result.current.draft.content.projects[0].id;
+    const addedProject = result.current.draft.content.projects[0];
+    if (addedProject.source === "guideReturn") {
+      throw new Error("Expected a custom project");
+    }
+    const projectId = addedProject.id;
 
     // 2. Update the project's title
     act(() => {
       result.current.updateProject(projectId, {
+        ...addedProject,
         title: "My Portfolio Website",
       });
     });
 
-    expect(result.current.draft.content.projects[0].title).toBe(
-      "My Portfolio Website"
-    );
+    const updatedProject = result.current.draft.content.projects[0];
+    if (updatedProject.source === "guideReturn") {
+      throw new Error("Expected a custom project");
+    }
+    expect(updatedProject.title).toBe("My Portfolio Website");
 
     // Check that the updated project was saved
     await waitFor(() => {
@@ -458,7 +465,6 @@ describe("useDraft", () => {
       expect(JSON.parse(saved!).content.projects).toHaveLength(0);
     });
   });
-
 
   test("saves availability changes and restores the date", async () => {
     const { result, unmount } = renderHook(() => useDraft());

@@ -40,7 +40,10 @@ export const PortfolioView = ({ portfolio }: Props) => {
             showPhoto={activeTab === "about"}
           />
           {activeTab === "work" ? (
-            <Works projects={portfolio.content.projects} />
+            <Works
+              projects={portfolio.content.projects}
+              resolvedReturns={portfolio.resolvedReturns}
+            />
           ) : (
             <About 
               profile={portfolio.content.profile} 

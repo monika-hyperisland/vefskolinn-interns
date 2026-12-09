@@ -22,6 +22,24 @@ jest.mock("serverActions/portfolio/getPortfolioAvatar", () => ({
   getPortfolioAvatar: jest.fn().mockResolvedValue(null),
 }));
 
+jest.mock("serverActions/portfolio/getMyGuideReturns", () => ({
+  getMyGuideReturns: jest.fn().mockResolvedValue({
+    success: true,
+    data: [
+      {
+        id: "return-1",
+        projectName: "Guide project",
+        guideTitle: "Web design",
+        moduleNumber: 2,
+        description: "",
+        imageUrl: null,
+        projectUrl: "https://example.com/source",
+        liveVersion: "https://example.com/live",
+      },
+    ],
+  }),
+}));
+
 jest.mock("@vercel/blob/client", () => ({ upload: jest.fn() }));
 
 jest.mock("serverActions/portfolio/publish", () => ({
@@ -36,6 +54,7 @@ describe("Portfolio Builder shell", () => {
     fireEvent.change(screen.getByLabelText("Role / headline"), { target: { value: "My live headline" } });
     expect(screen.getByText("My live headline")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Projects" }));
+    await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: "Profile" }));
     expect(screen.getByLabelText("Role / headline")).toHaveValue("My live headline");
   });
@@ -76,7 +95,7 @@ describe("Portfolio Builder shell", () => {
     });
   });
 
-  test("each project keeps its own technology input when another project is removed", () => {
+  test("each project keeps its own technology input when another project is removed", async () => {
     function TestProjects() {
       const [projects, setProjects] = useState<PortfolioProject[]>([
         { id: "first", title: "First", description: "", imageUrl: null, technologies: [] },
@@ -87,10 +106,10 @@ describe("Portfolio Builder shell", () => {
         <ProjectsStep
           projects={projects}
           addProject={() => {}}
-          updateProject={(id, changes) =>
+          updateProject={(id, updatedProject) =>
             setProjects((current) =>
               current.map((project) =>
-                project.id === id ? { ...project, ...changes } : project
+                project.id === id ? updatedProject : project
               )
             )
           }
@@ -102,6 +121,7 @@ describe("Portfolio Builder shell", () => {
     }
 
     render(<TestProjects />);
+    await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
     const [first, second] = screen.getAllByRole("textbox", { name: "New technology" });
     fireEvent.change(first, { target: { value: "React" } });
     fireEvent.change(second, { target: { value: "TypeScript" } });
@@ -117,6 +137,65 @@ describe("Portfolio Builder shell", () => {
     expect(screen.getByRole("textbox", { name: "New technology" })).toHaveValue("TypeScript");
     fireEvent.keyDown(screen.getByRole("textbox", { name: "New technology" }), { key: "Enter" });
     expect(screen.getByRole("button", { name: "Remove TypeScript" })).toBeInTheDocument();
+  });
+
+  test("selects course submissions as compact portfolio cards and keeps custom projects available", async () => {
+    function TestProjects() {
+      const [projects, setProjects] = useState<PortfolioProject[]>([
+      ]);
+
+      return (
+        <ProjectsStep
+          projects={projects}
+          addProject={(newProject) =>
+            setProjects((current) => [
+              ...current,
+              newProject ?? {
+                id: `custom-${current.length}`,
+                source: "custom",
+                title: "",
+                description: "",
+                imageUrl: null,
+                technologies: [],
+              },
+            ])
+          }
+          updateProject={(id, updatedProject) =>
+            setProjects((current) =>
+              current.map((project) =>
+                project.id === id ? updatedProject : project
+              )
+            )
+          }
+          removeProject={(id) =>
+            setProjects((current) =>
+              current.filter((project) => project.id !== id)
+            )
+          }
+        />
+      );
+    }
+
+    render(<TestProjects />);
+    const addSubmission = await screen.findByRole("button", {
+      name: "Add Guide project to portfolio",
+    });
+    expect(screen.getByText("Web design · Module 2")).toBeInTheDocument();
+    fireEvent.click(addSubmission);
+
+    expect(screen.getByText("1/6 selected")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Remove Guide project from portfolio" })
+    ).toHaveTextContent("1");
+    expect(screen.queryByLabelText("Project title")).not.toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Remove Guide project from portfolio" })
+    );
+    expect(screen.getByText("0/6 selected")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "+ Add your own project" }));
+    expect(screen.getByLabelText("Project title")).toBeInTheDocument();
   });
 
   test("shows four steps and starts on Profile", async () => {
@@ -135,8 +214,9 @@ describe("Portfolio Builder shell", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Projects" }));
     expect(screen.getByRole("heading", { name: "Choose your best work" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
     expect(
-      screen.getByRole("button", { name: /Add Project/i })
+      screen.getByRole("button", { name: /Add your own project/i })
     ).toBeInTheDocument();
     expect(screen.getByText("Step 2 of 4")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Theme" }));
@@ -168,7 +248,8 @@ describe("Portfolio Builder shell", () => {
     expect(screen.queryByText("Sample data until your draft is connected")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Projects" }));
-    fireEvent.click(screen.getByRole("button", { name: /Add Project/i }));
+    await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: /Add your own project/i }));
 
     const titles = screen.getAllByRole("textbox", { name: "Project title" });
     fireEvent.change(titles[titles.length - 1], { target: { value: "My Test Project" } });

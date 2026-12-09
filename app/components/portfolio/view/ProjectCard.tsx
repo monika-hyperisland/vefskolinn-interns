@@ -1,5 +1,8 @@
 import { FiArrowUpRight } from "react-icons/fi";
-import type { PortfolioProject } from "types/portfolioTypes";
+import type {
+  PublicPortfolioProject,
+  ResolvedGuideReturn,
+} from "types/portfolioTypes";
 import {
   GalleryActionLink,
   GalleryActions,
@@ -38,14 +41,60 @@ const shorten = (text: string): string =>
   `${text.slice(0, MAX_DESCRIPTION_LENGTH).replace(/\s+\S*$/, "")}…`;
 
 type Props = {
-  project: PortfolioProject;
+  project: PublicPortfolioProject;
+  resolvedReturns?: Record<string, ResolvedGuideReturn>;
 };
 
 /* Looks like the Gallery card, built from its styles, but shows only what a
    portfolio project has: no module, author or recommendation stars. */
-export const ProjectCard = ({ project }: Props) => {
-  const { title, description, imageUrl, technologies, liveUrl, githubUrl } = project;
-  const hasBothLinks = Boolean(liveUrl && githubUrl);
+export const ProjectCard = ({ project, resolvedReturns }: Props) => {
+  const isGuideReturn = project.source === "guideReturn";
+  const details =
+    project.source === "guideReturn"
+      ? (() => {
+          const item = resolvedReturns?.[project.id];
+          return item
+            ? {
+                title: item.title,
+                description: item.description,
+                imageUrl: item.imageUrl,
+                technologies: [],
+                liveUrl: item.liveVersion,
+                secondaryUrl: item.projectUrl,
+              }
+            : null;
+        })()
+      : {
+          title: project.title,
+          description: project.description,
+          imageUrl: project.imageUrl,
+          technologies: project.technologies,
+          liveUrl: project.liveUrl,
+          secondaryUrl: project.githubUrl,
+        };
+
+  if (!details) {
+    return (
+      <ProjectCardContainer>
+        <GalleryItemContent>
+          <GalleryItemTitle>Submitted project unavailable</GalleryItemTitle>
+          <GalleryItemDescription>
+            This submitted project is currently unavailable.
+          </GalleryItemDescription>
+        </GalleryItemContent>
+      </ProjectCardContainer>
+    );
+  }
+
+  const {
+    title,
+    description,
+    imageUrl,
+    technologies,
+    liveUrl,
+    secondaryUrl,
+  } = details;
+  const hasBothLinks = Boolean(liveUrl && secondaryUrl);
   const isLong = description.length > MAX_DESCRIPTION_LENGTH;
   const visibleTechnologies = technologies.slice(0, MAX_VISIBLE_TECHNOLOGIES);
   const hiddenTechnologies = technologies.slice(MAX_VISIBLE_TECHNOLOGIES);
@@ -96,7 +145,7 @@ export const ProjectCard = ({ project }: Props) => {
             )}
           </GalleryTopicTags>
         )}
-        {(liveUrl || githubUrl) && (
+        {(liveUrl || secondaryUrl) && (
           <GalleryActions $multiple={hasBothLinks}>
             {liveUrl && (
               <GalleryActionLink
@@ -107,19 +156,23 @@ export const ProjectCard = ({ project }: Props) => {
                 $multiple={hasBothLinks}
               >
                 <FiArrowUpRight aria-hidden="true" size={18} />
-                Live page
+                {isGuideReturn ? "Live version" : "Live page"}
               </GalleryActionLink>
             )}
-            {githubUrl && (
+            {secondaryUrl && (
               <GalleryActionLink
-                href={githubUrl}
+                href={secondaryUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 $primary={false}
                 $multiple={hasBothLinks}
               >
-                <GitHubIcon />
-                GitHub
+                {isGuideReturn ? (
+                  <FiArrowUpRight aria-hidden="true" size={18} />
+                ) : (
+                  <GitHubIcon />
+                )}
+                {isGuideReturn ? "Project link" : "GitHub"}
               </GalleryActionLink>
             )}
           </GalleryActions>

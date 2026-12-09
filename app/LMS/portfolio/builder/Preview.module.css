@@ -52,6 +52,14 @@
   color: var(--primary-black-100);
 }
 
+.resolutionError {
+  margin: 0;
+  padding: 8px 20px;
+  background: var(--error-failure-10);
+  color: var(--error-failure-100);
+  font-size: var(--text-xs);
+}
+
 .devices {
   display: flex;
   gap: 6px;

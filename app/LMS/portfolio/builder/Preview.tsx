@@ -1,9 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PortfolioView } from "app/components/portfolio/view/PortfolioView";
 import { mockPublicPortfolio } from "utils/portfolio/mockPortfolio";
-import type { LocalDraft, PublicPortfolio } from "types/portfolioTypes";
+import type {
+  LocalDraft,
+  PublicPortfolio,
+  ResolvedGuideReturn,
+} from "types/portfolioTypes";
+import { getMyGuideReturns } from "serverActions/portfolio/getMyGuideReturns";
 import styles from "./Preview.module.css";
 
 type PreviewProps = {
@@ -13,6 +18,98 @@ type PreviewProps = {
 export default function Preview({ draft }: PreviewProps) {
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [showExample, setShowExample] = useState(false);
+  const [resolvedReturns, setResolvedReturns] = useState<{
+    key: string;
+    values: Record<string, ResolvedGuideReturn>;
+  }>({ key: "", values: {} });
+  const [returnsError, setReturnsError] = useState<{
+    key: string;
+    message: string;
+  } | null>(null);
+  const references = draft.content.projects.flatMap((project) =>
+    project.source === "guideReturn"
+      ? [{ projectId: project.id, returnId: project.returnId }]
+      : []
+  );
+  const returnIdsKey = [
+    ...new Set(references.map((reference) => reference.returnId)),
+  ]
+    .sort()
+    .join(",");
+
+  useEffect(() => {
+    if (!returnIdsKey) return;
+
+    let active = true;
+    getMyGuideReturns()
+      .then((result) => {
+        if (!active) return;
+        if (!result.success) {
+          console.error(
+            "Could not load submitted projects for preview:",
+            result.message
+          );
+          setReturnsError({
+            key: returnIdsKey,
+            message:
+              "Could not load submitted project details for the preview. Your portfolio references are unchanged.",
+          });
+          return;
+        }
+        setReturnsError(null);
+        const referencedIds = new Set(returnIdsKey.split(","));
+        setResolvedReturns({
+          key: returnIdsKey,
+          values: Object.fromEntries(
+            result.data
+              .filter((item) => referencedIds.has(item.id))
+              .map((item) => [
+                item.id,
+                {
+                  title: item.projectName,
+                  description: item.description,
+                  imageUrl: item.imageUrl,
+                  projectUrl: item.projectUrl,
+                  liveVersion: item.liveVersion,
+                },
+              ])
+          ),
+        });
+      })
+      .catch((error: unknown) => {
+        console.error("Could not load submitted projects for preview:", error);
+        if (active) {
+          setReturnsError({
+            key: returnIdsKey,
+            message:
+              "Could not load submitted project details for the preview. Your portfolio references are unchanged.",
+          });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [returnIdsKey]);
+
+  const previewReturns: Record<string, ResolvedGuideReturn> =
+    resolvedReturns.key === returnIdsKey
+      ? Object.fromEntries(
+          references.flatMap(({ projectId, returnId }) => {
+            const resolved = resolvedReturns.values[returnId];
+            return resolved ? [[projectId, resolved]] : [];
+          })
+        )
+      : {};
+  const previewContent: PublicPortfolio["content"] = {
+    ...draft.content,
+    projects: draft.content.projects.map((project) =>
+      project.source === "guideReturn"
+        ? { id: project.id, source: "guideReturn" }
+        : project
+    ),
+  };
+
   // The example keeps the student's theme and accent, so a theme can be judged on a full page.
   const previewPortfolio: PublicPortfolio = showExample
     ? {
@@ -22,7 +119,7 @@ export default function Preview({ draft }: PreviewProps) {
           accentColor: draft.content.accentColor,
         },
       }
-    : { content: draft.content };
+    : { content: previewContent, resolvedReturns: previewReturns };
   return (
     <section className={styles.preview} aria-label="Portfolio preview">
       <div className={styles.toolbar}>
@@ -55,6 +152,12 @@ export default function Preview({ draft }: PreviewProps) {
           </button>
         </div>
       </div>
+
+      {returnsError?.key === returnIdsKey && (
+        <p className={styles.resolutionError} role="alert">
+          {returnsError.message}
+        </p>
+      )}
 
       <div className={styles.previewBody}>
         <div className={device === "mobile" ? styles.mobile : styles.desktop} data-device={device}>

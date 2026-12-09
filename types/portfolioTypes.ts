@@ -8,11 +8,9 @@ export type PortfolioTheme =
   | "minimal"
   | "studio";
 
-/*
-A project the student wants to showcase
-*/
-export type PortfolioProject = {
+export type CustomPortfolioProject = {
   id: string;
+  source?: "custom";
   title: string;
   description: string;
   imageUrl: string | null; // URL from the existing upload
@@ -21,6 +19,33 @@ export type PortfolioProject = {
   liveUrl?: string;
   githubUrl?: string;
 };
+
+export type GuideReturnPortfolioProject = {
+  id: string;
+  source: "guideReturn";
+  returnId: string;
+};
+
+export type PortfolioProject =
+  | CustomPortfolioProject
+  | GuideReturnPortfolioProject;
+
+export type ResolvedGuideReturn = {
+  title: string;
+  description: string;
+  imageUrl: string | null;
+  projectUrl: string;
+  liveVersion: string;
+};
+
+export type PublicGuideReturnProject = {
+  id: string;
+  source: "guideReturn";
+};
+
+export type PublicPortfolioProject =
+  | CustomPortfolioProject
+  | PublicGuideReturnProject;
 
 /**
  * PortfolioContent
@@ -60,6 +85,10 @@ export type PortfolioContent = {
   accentColor?: string;
 };
 
+export type PublicPortfolioContent = Omit<PortfolioContent, "projects"> & {
+  projects: PublicPortfolioProject[];
+};
+
 /**
  * LocalDraft
  *
@@ -97,6 +126,7 @@ export type Portfolio = {
  * No database IDs or internal metadata.
  */
 export type PublicPortfolio = {
-  content: PortfolioContent;
+  content: PublicPortfolioContent;
+  resolvedReturns?: Record<string, ResolvedGuideReturn>;
 };
 

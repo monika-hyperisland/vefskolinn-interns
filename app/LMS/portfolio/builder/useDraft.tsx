@@ -243,14 +243,16 @@ export function useDraft() {
   };
 
   // 3. Add a project
-  const addProject = () => {
-    const newProject: PortfolioContent["projects"][number] = {
+  const addProject = (
+    newProject: PortfolioContent["projects"][number] = {
       id: crypto.randomUUID(),
+      source: "custom",
       title: "",
       description: "",
       imageUrl: null,
       technologies: [],
-    };
+    }
+  ) => {
 
     setHasLocalChanges(true);
 
@@ -259,7 +261,18 @@ export function useDraft() {
       savedAt: new Date().toISOString(),
       content: {
         ...previous.content,
-        projects: [...previous.content.projects, newProject],
+        projects:
+          newProject.source === "guideReturn"
+            ? [
+                ...previous.content.projects.filter(
+                  (project) => project.source === "guideReturn"
+                ),
+                newProject,
+                ...previous.content.projects.filter(
+                  (project) => project.source !== "guideReturn"
+                ),
+              ]
+            : [...previous.content.projects, newProject],
       },
     }));
   };
@@ -267,7 +280,7 @@ export function useDraft() {
   // 4. Update a project
   const updateProject = (
     id: string,
-    changes: Partial<PortfolioContent["projects"][number]>
+    updatedProject: PortfolioContent["projects"][number]
   ) => {
     setHasLocalChanges(true);
 
@@ -278,7 +291,7 @@ export function useDraft() {
         ...previous.content,
         projects: previous.content.projects.map((project) =>
           project.id === id
-            ? { ...project, ...changes, id: project.id }
+            ? { ...updatedProject, id: project.id }
             : project
         ),
       },

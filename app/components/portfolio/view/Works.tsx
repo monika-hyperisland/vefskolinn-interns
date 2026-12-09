@@ -1,4 +1,7 @@
-import type { PortfolioProject } from "types/portfolioTypes";
+import type {
+  PublicPortfolioProject,
+  ResolvedGuideReturn,
+} from "types/portfolioTypes";
 import { ProjectCard } from "./ProjectCard";
 import { WorksGrid, WorksHeading, WorksSection } from "./Style";
 
@@ -12,10 +15,11 @@ const columnsFor = (count: number): 1 | 2 | 3 => {
 };
 
 type Props = {
-  projects: PortfolioProject[];
+  projects: PublicPortfolioProject[];
+  resolvedReturns?: Record<string, ResolvedGuideReturn>;
 };
 
-export const Works = ({ projects }: Props) => {
+export const Works = ({ projects, resolvedReturns }: Props) => {
   // A portfolio without projects shows no empty section.
   if (projects.length === 0) return null;
 
@@ -24,7 +28,11 @@ export const Works = ({ projects }: Props) => {
       <WorksHeading id="works-heading">Projects I&apos;m proud of:</WorksHeading>
       <WorksGrid $columns={columnsFor(projects.length)}>
         {projects.map((project) => (
-          <ProjectCard key={project.id} project={project} />
+          <ProjectCard
+            key={project.id}
+            project={project}
+            resolvedReturns={resolvedReturns}
+          />
         ))}
       </WorksGrid>
     </WorksSection>
