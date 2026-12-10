@@ -5,7 +5,6 @@ import { Portfolio } from "models/portfolio";
 import { auth } from "../../../auth";
 import type {
   PortfolioContent,
-  PortfolioProject,
   PublicPortfolioContent,
   PublicPortfolio,
   ResolvedGuideReturn,
