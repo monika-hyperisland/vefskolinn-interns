@@ -24,7 +24,9 @@ const customPortfolioProjectSchema = z
   .object({
     id: z.string(),
     source: z.literal("custom").optional(),
-    title: z.string(),
+    title: z.string().trim().min(1, {
+      message: "Every project needs a title (Projects step).",
+    }),
     description: z.string(),
     imageUrl: z.string().nullable(),
     technologies: z.array(z.string()),
@@ -57,17 +59,6 @@ const portfolioContentSchema = z.object({
     availableFrom: z.date(),
     lookingFor: z.string(),
   }),
-  projects: z.array(
-    z.object({
-      id: z.string(),
-      title: z.string().trim().min(1, { message: "Every project needs a title (Projects step)." }),
-      description: z.string(),
-      imageUrl: z.string().nullable(),
-      technologies: z.array(z.string()),
-      liveUrl: z.string().optional(),
-      githubUrl: z.string().optional(),
-    })
-  ),
   projects: z
     .array(
       z.union([
