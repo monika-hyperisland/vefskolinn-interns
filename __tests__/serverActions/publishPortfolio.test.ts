@@ -156,7 +156,16 @@ describe("publishPortfolio", () => {
           openToInternships: false,
           lookingFor: "",
         },
-        projects: [{ ...mockPortfolioContent.projects[0], description: "" }],
+        projects: [
+          {
+            id: "optional-text-project",
+            source: "custom",
+            title: "Optional text project",
+            description: "",
+            imageUrl: null,
+            technologies: [],
+          },
+        ],
       },
     });
 
