@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
-import logoIcon from "public/portfolio/icons/logo.svg";
+import logoFull from "assets/logoFilled.svg";
+import logoSymbol from "assets/logoSymbolFilled.svg";
 import previewIcon from "public/portfolio/icons/preview.svg";
 import publishIcon from "public/portfolio/icons/publish.svg";
 import { Avatar } from "UIcomponents/avatar/Avatar";
@@ -25,8 +26,8 @@ export default function TopBar({
     <header className={styles.topBar}>
       <div className={styles.left}>
         <Link className={styles.brand} href="/LMS/dashboard" aria-label="Back to Vefskólinn">
-          <Image src={logoIcon} alt="" width={21} height={34} />
-          <span>VEFSKÓLINN</span>
+          <Image className={styles.logoFull} src={logoFull} alt="" width={199} height={56} />
+          <Image className={styles.logoSymbol} src={logoSymbol} alt="" width={35} height={56} />
         </Link>
         <Link className={styles.backLink} href="/LMS/dashboard">
           <span aria-hidden="true">←</span> Back to Home
