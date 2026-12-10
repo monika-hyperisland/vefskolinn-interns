@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import logoIcon from "public/portfolio/icons/logo.svg";
 import previewIcon from "public/portfolio/icons/preview.svg";
 import publishIcon from "public/portfolio/icons/publish.svg";
@@ -22,9 +23,14 @@ export default function TopBar({
 }) {
   return (
     <header className={styles.topBar}>
-      <div className={styles.brand}>
-        <Image src={logoIcon} alt="" width={21} height={34} />
-        <span>VEFSKÓLINN</span>
+      <div className={styles.left}>
+        <Link className={styles.brand} href="/LMS/dashboard" aria-label="Back to Vefskólinn">
+          <Image src={logoIcon} alt="" width={21} height={34} />
+          <span>VEFSKÓLINN</span>
+        </Link>
+        <Link className={styles.backLink} href="/LMS/dashboard">
+          <span aria-hidden="true">←</span> Back to Home
+        </Link>
       </div>
 
       <div className={styles.status}>
