@@ -43,8 +43,8 @@ const guideReturnPortfolioProjectSchema = z
 
 const portfolioContentSchema = z.object({
   profile: z.object({
-    name: z.string(),
-    headline: z.string(),
+    name: z.string().trim().min(1, { message: "Add your name in the Profile step." }),
+    headline: z.string().trim().min(1, { message: "Add your role / headline in the Profile step." }),
     tagline: z.string(),
     about: z.string(),
     photoUrl: z.string().nullable(),
@@ -57,6 +57,17 @@ const portfolioContentSchema = z.object({
     availableFrom: z.date(),
     lookingFor: z.string(),
   }),
+  projects: z.array(
+    z.object({
+      id: z.string(),
+      title: z.string().trim().min(1, { message: "Every project needs a title (Projects step)." }),
+      description: z.string(),
+      imageUrl: z.string().nullable(),
+      technologies: z.array(z.string()),
+      liveUrl: z.string().optional(),
+      githubUrl: z.string().optional(),
+    })
+  ),
   projects: z
     .array(
       z.union([

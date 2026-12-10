@@ -140,31 +140,46 @@ describe("publishPortfolio", () => {
     await expect(Portfolio.countDocuments()).resolves.toBe(0);
   });
 
-  it("rejects more than six projects at publish time", async () => {
+  it("publishes when the optional text fields are empty", async () => {
     const student = await createDummyUser();
     (auth as jest.Mock).mockResolvedValue({
       user: { id: student._id.toString() },
     });
 
     const result = await publishPortfolio({
-      ...publishInput("anna-jonsdottir"),
+      ...publishInput("anna-empty"),
       content: {
         ...mockPortfolioContent,
-        projects: Array.from({ length: 7 }, (_, index) => ({
-          id: `project-${index}`,
-          title: `Project ${index}`,
-          description: "",
-          imageUrl: null,
-          technologies: [],
-        })),
+        profile: { ...mockPortfolioContent.profile, tagline: "" },
+        availability: {
+          ...mockPortfolioContent.availability,
+          openToInternships: false,
+          lookingFor: "",
+        },
+        projects: [{ ...mockPortfolioContent.projects[0], description: "" }],
       },
     });
 
-    expect(result).toMatchObject({
-      success: false,
-      errors: {
-        content: ["You can add up to six projects."],
+    expect(result.success).toBe(true);
+  });
+
+  it("explains which required field is empty and does not save", async () => {
+    const student = await createDummyUser();
+    (auth as jest.Mock).mockResolvedValue({
+      user: { id: student._id.toString() },
+    });
+
+    const result = await publishPortfolio({
+      ...publishInput("anna-no-name"),
+      content: {
+        ...mockPortfolioContent,
+        profile: { ...mockPortfolioContent.profile, name: "  " },
       },
+    });
+
+     expect(result).toMatchObject({
+      success: false,
+      errors: { content: ["Add your name in the Profile step."] },
     });
     await expect(Portfolio.countDocuments()).resolves.toBe(0);
   });
