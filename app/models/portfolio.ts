@@ -97,7 +97,6 @@ const projectSchema = new Schema(
 
     description: {
       type: Schema.Types.String,
-      default: "",
     },
 
     imageUrl: {
