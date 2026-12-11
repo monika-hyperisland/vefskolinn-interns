@@ -39,86 +39,80 @@ describe("Portfolio model", () => {
     expect(portfolio.content.theme).toBe("editorial");
   });
   it("requires a profile name", () => {
-  const portfolio = createPortfolio();
+    const portfolio = createPortfolio();
 
-  portfolio.content.profile.name = "";
+    portfolio.content.profile.name = "";
 
-  const error = portfolio.validateSync();
+    const error = portfolio.validateSync();
 
-  expect(error?.errors["content.profile.name"]).toBeDefined();
-});
+    expect(error?.errors["content.profile.name"]).toBeDefined();
+  });
 
-it("requires a profile headline", () => {
-  const portfolio = createPortfolio();
+  it("requires a profile headline", () => {
+    const portfolio = createPortfolio();
 
-  portfolio.content.profile.headline = "";
+    portfolio.content.profile.headline = "";
 
-  const error = portfolio.validateSync();
+    const error = portfolio.validateSync();
 
-  expect(error?.errors["content.profile.headline"]).toBeDefined();
-});
-it("allows an empty tagline and lookingFor", () => {
-  const portfolio = createPortfolio();
+    expect(error?.errors["content.profile.headline"]).toBeDefined();
+  });
+  it("allows an empty tagline and lookingFor", () => {
+    const portfolio = createPortfolio();
 
-  portfolio.content.profile.tagline = "";
-  portfolio.content.availability.lookingFor = "";
+    portfolio.content.profile.tagline = "";
+    portfolio.content.availability.lookingFor = "";
 
-  expect(portfolio.validateSync()).toBeUndefined();
-});
+    expect(portfolio.validateSync()).toBeUndefined();
+  });
 
-it("defaults optional text fields to empty strings", () => {
-  const portfolio = createPortfolio();
+  it("defaults optional text fields to empty strings", () => {
+    const portfolio = createPortfolio();
 
-  expect(portfolio.content.profile.tagline).toBe("");
-  expect(portfolio.content.profile.about).toBe("");
-  expect(portfolio.content.profile.location).toBe("");
-  expect(portfolio.content.availability.lookingFor).toBe("");
-});
-it("normalizes the slug to lowercase and trims whitespace", () => {
-  const portfolio = createPortfolio();
+    expect(portfolio.content.profile.tagline).toBe("");
+    expect(portfolio.content.profile.about).toBe("");
+    expect(portfolio.content.profile.location).toBe("");
+    expect(portfolio.content.availability.lookingFor).toBe("");
+  });
+  it("normalizes the slug to lowercase and trims whitespace", () => {
+    const portfolio = createPortfolio();
 
-  portfolio.slug = "  Test-Student  ";
+    portfolio.slug = "  Test-Student  ";
 
-  expect(portfolio.slug).toBe("test-student");
-});
-it("defines a unique index for the slug", () => {
-  expect(Portfolio.schema.indexes()).toEqual(
-    expect.arrayContaining([
-      [
-        { slug: 1 },
-        expect.objectContaining({ unique: true }),
-      ],
-    ])
-  );
-});
+    expect(portfolio.slug).toBe("test-student");
+  });
+  it("defines a unique index for the slug", () => {
+    expect(Portfolio.schema.indexes()).toEqual(
+      expect.arrayContaining([
+        [{ slug: 1 }, expect.objectContaining({ unique: true })],
+      ]),
+    );
+  });
 
-it("defines a unique index for the studentId", () => {
-  expect(Portfolio.schema.indexes()).toEqual(
-    expect.arrayContaining([
-      [
-        { studentId: 1 },
-        expect.objectContaining({ unique: true }),
-      ],
-    ])
-  );
-});
-it("rejects an invalid visibility", () => {
-  const portfolio = createPortfolio();
+  it("defines a unique index for the studentId", () => {
+    expect(Portfolio.schema.indexes()).toEqual(
+      expect.arrayContaining([
+        [{ studentId: 1 }, expect.objectContaining({ unique: true })],
+      ]),
+    );
+  });
+  it("rejects an invalid visibility", () => {
+    const portfolio = createPortfolio();
 
-  portfolio.set("visibility", "invalid");
+    portfolio.set("visibility", "invalid");
 
-  const error = portfolio.validateSync();
+    const error = portfolio.validateSync();
 
-  expect(error?.errors["visibility"]).toBeDefined();
-});
+    expect(error?.errors["visibility"]).toBeDefined();
+  });
 
-it("rejects an invalid theme", () => {
-  const portfolio = createPortfolio();
+  it("rejects an invalid theme", () => {
+    const portfolio = createPortfolio();
 
-  portfolio.set("content.theme", "invalid");
+    portfolio.set("content.theme", "invalid");
 
-  const error = portfolio.validateSync();
+    const error = portfolio.validateSync();
 
-  expect(error?.errors["content.theme"]).toBeDefined();
-});
+    expect(error?.errors["content.theme"]).toBeDefined();
+  });
 });

@@ -1,8 +1,6 @@
-
 /**
  * @jest-environment node
  */
-
 import {
   connect,
   clearDatabase,
@@ -41,11 +39,26 @@ describe("publishPortfolio", () => {
   });
 
   it.each([
-    ["Anna Jónsdóttir", "Use only lowercase letters, numbers and single hyphens between words."],
-    ["-anna", "Use only lowercase letters, numbers and single hyphens between words."],
-    ["anna-", "Use only lowercase letters, numbers and single hyphens between words."],
-    ["anna--smith", "Use only lowercase letters, numbers and single hyphens between words."],
-    ["---", "Use only lowercase letters, numbers and single hyphens between words."],
+    [
+      "Anna Jónsdóttir",
+      "Use only lowercase letters, numbers and single hyphens between words.",
+    ],
+    [
+      "-anna",
+      "Use only lowercase letters, numbers and single hyphens between words.",
+    ],
+    [
+      "anna-",
+      "Use only lowercase letters, numbers and single hyphens between words.",
+    ],
+    [
+      "anna--smith",
+      "Use only lowercase letters, numbers and single hyphens between words.",
+    ],
+    [
+      "---",
+      "Use only lowercase letters, numbers and single hyphens between words.",
+    ],
     ["ab", "The address must be at least 3 characters."],
     ["a".repeat(61), "The address can be at most 60 characters."],
   ])("rejects invalid slug %s", async (slug, message) => {
@@ -221,9 +234,7 @@ describe("publishPortfolio", () => {
       user: { id: student._id.toString() },
     });
 
-    const result = await publishPortfolio(
-      publishInput("anna-jonsdottir")
-    );
+    const result = await publishPortfolio(publishInput("anna-jonsdottir"));
 
     expect(result).toMatchObject({
       success: true,
@@ -259,9 +270,7 @@ describe("publishPortfolio", () => {
       user: { id: secondStudent._id.toString() },
     });
 
-    const result = await publishPortfolio(
-      publishInput("taken-slug")
-    );
+    const result = await publishPortfolio(publishInput("taken-slug"));
 
     expect(result).toMatchObject({
       success: false,
@@ -278,13 +287,11 @@ describe("publishPortfolio", () => {
       slug: "taken-slug",
     });
 
-    expect(portfolio?.studentId.toString()).toBe(
-      firstStudent._id.toString()
-    );
+    expect(portfolio?.studentId.toString()).toBe(firstStudent._id.toString());
 
     // Verify that the second student has no portfolio
     await expect(
-      Portfolio.findOne({ studentId: secondStudent._id })
+      Portfolio.findOne({ studentId: secondStudent._id }),
     ).resolves.toBeNull();
   });
 
@@ -295,9 +302,7 @@ describe("publishPortfolio", () => {
       user: { id: student._id.toString() },
     });
 
-    const firstResult = await publishPortfolio(
-      publishInput("anna-jonsdottir")
-    );
+    const firstResult = await publishPortfolio(publishInput("anna-jonsdottir"));
 
     expect(firstResult.success).toBe(true);
 
@@ -330,11 +335,9 @@ describe("publishPortfolio", () => {
       studentId: student._id,
     });
 
-    expect(portfolio?.content.profile.headline).toBe(
-      "Full Stack Developer"
-    );
+    expect(portfolio?.content.profile.headline).toBe("Full Stack Developer");
   });
-    it("accepts and saves valid HTTP and HTTPS links", async () => {
+  it("accepts and saves valid HTTP and HTTPS links", async () => {
     const student = await createDummyUser();
 
     (auth as jest.Mock).mockResolvedValue({
@@ -394,7 +397,7 @@ describe("publishPortfolio", () => {
 
     await expect(Portfolio.countDocuments()).resolves.toBe(1);
   });
-    it("publishes and saves a hidden portfolio", async () => {
+  it("publishes and saves a hidden portfolio", async () => {
     const student = await createDummyUser();
 
     (auth as jest.Mock).mockResolvedValue({
@@ -423,16 +426,14 @@ describe("publishPortfolio", () => {
 
     await expect(Portfolio.countDocuments()).resolves.toBe(1);
   });
-    it("changes an existing public portfolio to hidden", async () => {
+  it("changes an existing public portfolio to hidden", async () => {
     const student = await createDummyUser();
 
     (auth as jest.Mock).mockResolvedValue({
       user: { id: student._id.toString() },
     });
 
-    const firstResult = await publishPortfolio(
-      publishInput("anna-jonsdottir")
-    );
+    const firstResult = await publishPortfolio(publishInput("anna-jonsdottir"));
 
     expect(firstResult).toMatchObject({
       success: true,
@@ -461,17 +462,15 @@ describe("publishPortfolio", () => {
     expect(portfolio?.visibility).toBe("hidden");
     expect(portfolio?.slug).toBe("anna-jonsdottir");
     expect(portfolio?.content.profile.name).toBe(
-      mockPortfolioContent.profile.name
+      mockPortfolioContent.profile.name,
     );
 
     await expect(Portfolio.countDocuments()).resolves.toBe(1);
   });
-    it("rejects students who are not logged in", async () => {
+  it("rejects students who are not logged in", async () => {
     (auth as jest.Mock).mockResolvedValue(null);
 
-    const result = await publishPortfolio(
-      publishInput("anna-jonsdottir")
-    );
+    const result = await publishPortfolio(publishInput("anna-jonsdottir"));
 
     expect(result).toMatchObject({
       success: false,
@@ -480,14 +479,12 @@ describe("publishPortfolio", () => {
 
     await expect(Portfolio.countDocuments()).resolves.toBe(0);
   });
-    it("rejects an invalid student ID", async () => {
+  it("rejects an invalid student ID", async () => {
     (auth as jest.Mock).mockResolvedValue({
       user: { id: "invalid-id" },
     });
 
-    const result = await publishPortfolio(
-      publishInput("anna-jonsdottir")
-    );
+    const result = await publishPortfolio(publishInput("anna-jonsdottir"));
 
     expect(result).toMatchObject({
       success: false,
