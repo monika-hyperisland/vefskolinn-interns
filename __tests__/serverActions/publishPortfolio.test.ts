@@ -10,7 +10,9 @@ import {
 } from "../__mocks__/mongoHandler";
 
 import { auth } from "../../auth";
+import { Types } from "mongoose";
 import { Portfolio } from "models/portfolio";
+import { Return } from "models/return";
 import { publishPortfolio } from "serverActions/portfolio/publish";
 import { mockPortfolioContent } from "utils/portfolio/mockPortfolio";
 
@@ -154,7 +156,16 @@ describe("publishPortfolio", () => {
           openToInternships: false,
           lookingFor: "",
         },
-        projects: [{ ...mockPortfolioContent.projects[0], description: "" }],
+        projects: [
+          {
+            id: "optional-text-project",
+            source: "custom",
+            title: "Optional text project",
+            description: "",
+            imageUrl: null,
+            technologies: [],
+          },
+        ],
       },
     });
 
@@ -205,6 +216,85 @@ describe("publishPortfolio", () => {
       },
     });
     await expect(Portfolio.countDocuments()).resolves.toBe(1);
+  });
+
+  it("rejects a reference to a guide project submitted by someone else", async () => {
+    const student = await createDummyUser();
+    const otherStudent = await createDummyUser();
+    const submission = await Return.create({
+      projectUrl: "https://example.com/source",
+      liveVersion: "https://example.com/live",
+      projectName: "Other Student's project",
+      comment: "A submitted guide project",
+      owner: otherStudent._id,
+      guide: new Types.ObjectId(),
+    });
+    (auth as jest.Mock).mockResolvedValue({
+      user: { id: student._id.toString() },
+    });
+
+    const result = await publishPortfolio({
+      ...publishInput("anna-jonsdottir"),
+      content: {
+        ...mockPortfolioContent,
+        projects: [
+          {
+            id: "return-ref",
+            source: "guideReturn",
+            returnId: submission._id.toString(),
+          },
+        ],
+      },
+    });
+
+    expect(result).toMatchObject({
+      success: false,
+      errors: {
+        "content.projects[0].returnId": [
+          "Select a project you submitted through a guide.",
+        ],
+      },
+    });
+    await expect(Portfolio.countDocuments()).resolves.toBe(0);
+  });
+
+  it("publishes an owned guide submission as a reference without copied project content", async () => {
+    const student = await createDummyUser();
+    const submission = await Return.create({
+      projectUrl: "https://example.com/source",
+      liveVersion: "https://example.com/live",
+      projectName: "My submitted project",
+      comment: "The project's description",
+      owner: student._id,
+      guide: new Types.ObjectId(),
+    });
+    (auth as jest.Mock).mockResolvedValue({
+      user: { id: student._id.toString() },
+    });
+
+    const result = await publishPortfolio({
+      ...publishInput("anna-jonsdottir"),
+      content: {
+        ...mockPortfolioContent,
+        projects: [
+          {
+            id: "return-ref",
+            source: "guideReturn",
+            returnId: submission._id.toString(),
+          },
+        ],
+      },
+    });
+
+    expect(result.success).toBe(true);
+    const saved = await Portfolio.findOne({ studentId: student._id }).lean<{
+      content: { projects: unknown[] };
+    } | null>();
+    expect(saved?.content.projects[0]).toEqual({
+      id: "return-ref",
+      source: "guideReturn",
+      returnId: submission._id.toString(),
+    });
   });
 
   it("returns a field validation error when the slug is already in use", async () => {

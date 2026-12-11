@@ -1,12 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { PortfolioView } from "app/components/portfolio/view/PortfolioView";
+import { getMyGuideReturns } from "serverActions/portfolio/getMyGuideReturns";
+import type { StudentGuideReturn } from "serverActions/portfolio/guideReturns";
+import type {
+  LocalDraft,
+  PortfolioTheme,
+  PublicPortfolio,
+  ResolvedGuideReturn,
+} from "types/portfolioTypes";
 import { mockPublicPortfolio } from "utils/portfolio/mockPortfolio";
-import type { LocalDraft, PortfolioTheme, PublicPortfolio } from "types/portfolioTypes";
 import styles from "./Preview.module.css";
 import EmptyState from "./EmptyState";
-
 
 type PreviewProps = {
   draft: LocalDraft;
@@ -15,7 +21,11 @@ type PreviewProps = {
   onStart?: () => void;
 };
 
-const THEMES = ["minimal", "editorial", "studio"] as const satisfies readonly PortfolioTheme[];
+const THEMES = [
+  "minimal",
+  "editorial",
+  "studio",
+] as const satisfies readonly PortfolioTheme[];
 
 const isDraftEmpty = (draft: LocalDraft) => {
   const { profile, availability, projects, contact } = draft.content;
@@ -38,11 +48,77 @@ const isDraftEmpty = (draft: LocalDraft) => {
   );
 };
 
-export default function Preview({ draft, setTheme, onStart, reorderProject, }: PreviewProps) {
-
+export default function Preview({
+  draft,
+  setTheme,
+  onStart,
+  reorderProject,
+}: PreviewProps) {
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [showExample, setShowExample] = useState(false);
-  // The example keeps the student's theme and accent, so a theme can be judged on a full page.
+  const [guideReturns, setGuideReturns] = useState<StudentGuideReturn[]>([]);
+  const [resolutionError, setResolutionError] = useState<string | null>(null);
+  const references = draft.content.projects.filter(
+    (project) => project.source === "guideReturn"
+  );
+  const referenceKey = references
+    .map((project) => project.returnId)
+    .join(",");
+
+  useEffect(() => {
+    let active = true;
+
+    if (!referenceKey) {
+      return () => {
+        active = false;
+      };
+    }
+
+    getMyGuideReturns()
+      .then((result) => {
+        if (!active) return;
+        if (result.success) {
+          setGuideReturns(result.data);
+          setResolutionError(null);
+        } else {
+          setResolutionError(result.message);
+        }
+      })
+      .catch((error: unknown) => {
+        console.error("Could not resolve portfolio submissions:", error);
+        if (active) {
+          setResolutionError("Could not load your submitted projects.");
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [referenceKey]);
+
+  const resolvedReturns = useMemo(() => {
+    const returnsById = new Map(
+      guideReturns.map((guideReturn) => [guideReturn.id, guideReturn])
+    );
+    return draft.content.projects.reduce<Record<string, ResolvedGuideReturn>>(
+      (resolved, reference) => {
+        if (reference.source !== "guideReturn") return resolved;
+        const guideReturn = returnsById.get(reference.returnId);
+        if (guideReturn) {
+          resolved[reference.id] = {
+            title: guideReturn.projectName,
+            description: guideReturn.description,
+            imageUrl: guideReturn.imageUrl,
+            projectUrl: guideReturn.projectUrl,
+            liveVersion: guideReturn.liveVersion,
+          };
+        }
+        return resolved;
+      },
+      {}
+    );
+  }, [guideReturns, draft.content.projects]);
+
   const previewPortfolio: PublicPortfolio = showExample
     ? {
         content: {
@@ -51,14 +127,14 @@ export default function Preview({ draft, setTheme, onStart, reorderProject, }: P
           accentColor: draft.content.accentColor,
         },
       }
-    : { content: draft.content };
+    : { content: draft.content, resolvedReturns };
+
   return (
     <section className={styles.preview} aria-label="Portfolio preview">
       <div className={styles.toolbar}>
         <div className={styles.previewLabel}>
           <span className={styles.dot} aria-hidden="true" />
           Portfolio preview
-          {/* Not in the Figma toolbar: a quiet link, so the design stays the same. */}
           <button
             type="button"
             className={styles.exampleToggle}
@@ -84,6 +160,11 @@ export default function Preview({ draft, setTheme, onStart, reorderProject, }: P
           </button>
         </div>
       </div>
+      {resolutionError && referenceKey && !showExample && (
+        <p className={styles.resolutionError} role="alert">
+          {resolutionError}
+        </p>
+      )}
       <div className={styles.previewBody}>
         <div
           className={device === "mobile" ? styles.mobile : styles.desktop}
@@ -99,12 +180,13 @@ export default function Preview({ draft, setTheme, onStart, reorderProject, }: P
           )}
         </div>
       </div>
-
-
-      {/* A shortcut to the Theme step: switch themes while looking at the whole page. */}
       <div className={styles.themeBar}>
         <span id="preview-theme-label">Theme</span>
-        <div className={styles.themeButtons} role="group" aria-labelledby="preview-theme-label">
+        <div
+          className={styles.themeButtons}
+          role="group"
+          aria-labelledby="preview-theme-label"
+        >
           {THEMES.map((theme) => (
             <button
               type="button"
@@ -120,4 +202,3 @@ export default function Preview({ draft, setTheme, onStart, reorderProject, }: P
     </section>
   );
 }
-

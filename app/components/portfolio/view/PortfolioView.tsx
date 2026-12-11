@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { PublicPortfolio } from "types/portfolioTypes";
 import { Header, type PortfolioTab } from "./Header";
-import { Container, Main, Page} from "./Style";
+import { Container, Main, Page } from "./Style";
 import { Hero } from "./Hero";
 import { Works } from "./Works";
 import { Footer } from "./Footer";
@@ -41,14 +41,16 @@ export const PortfolioView = ({ portfolio, onReorderProjects }: Props) => {
             showPhoto={activeTab === "about"}
           />
           {activeTab === "work" ? (
-            <Works 
-            projects={portfolio.content.projects}
-            onReorderProjects={onReorderProjects}
-        />
+            <Works
+              projects={portfolio.content.projects}
+              resolvedReturns={portfolio.resolvedReturns}
+              onReorderProjects={onReorderProjects}
+            />
           ) : (
-            <About 
-              profile={portfolio.content.profile} 
-              availability={portfolio.content.availability} />
+            <About
+              profile={portfolio.content.profile}
+              availability={portfolio.content.availability}
+            />
           )}
         </Container>
       </Main>
