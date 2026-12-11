@@ -6,6 +6,7 @@ import { getMyGuideReturns } from "serverActions/portfolio/getMyGuideReturns";
 import type { StudentGuideReturn } from "serverActions/portfolio/guideReturns";
 import type {
   CustomPortfolioProject,
+  GuideReturnPortfolioProject,
   PortfolioProject,
 } from "types/portfolioTypes";
 import { useDragAndDrop } from "../../../utils/dragAndDrop/useDragAndDrop";
@@ -68,9 +69,8 @@ export default function ProjectsStep({
     };
   }, []);
 
-  const customProjects = projects.filter(
-    (project): project is CustomPortfolioProject =>
-      project.source !== "guideReturn"
+  const submissionsById = new Map(
+    guideReturns.map((submission) => [submission.id, submission])
   );
 
   return (
@@ -80,43 +80,61 @@ export default function ProjectsStep({
         projects={projects}
         isLoading={isLoadingReturns}
         error={returnsError}
-        onAdd={(returnId) =>
+        onAdd={(returnId) => {
           addProject({
             id: crypto.randomUUID(),
             source: "guideReturn",
             returnId,
-          })
-        }
-        onRemove={removeProject}
+          });
+        }}
       />
 
       <section
         className={styles.customProjects}
-        aria-labelledby="custom-projects-title"
+        aria-labelledby="portfolio-projects-title"
       >
         <div className={styles.customProjectsHeading}>
-          <h2 id="custom-projects-title">Your own projects</h2>
+          <h2 id="portfolio-projects-title">Projects in your portfolio</h2>
         </div>
         <div
           className={styles.projectsList}
           onDragOver={handleDragOver}
         >
-          {customProjects.map((project) => (
-            <ProjectEditor
-              key={project.id}
-              project={project}
-              index={projects.findIndex((item) => item.id === project.id)}
-              updateProject={updateProject}
-              removeProject={removeProject}
-              handleDragStart={handleDragStart}
-              handleDrop={handleDrop}
-              handleDragEnd={handleDragEnd}
-              handlePointerDown={handlePointerDown}
-              handlePointerMove={handlePointerMove}
-              handlePointerUp={handlePointerUp}
-              handlePointerCancel={handlePointerCancel}
-            />
-          ))}
+          {projects.map((project, index) =>
+            project.source === "guideReturn" ? (
+              <GuideReturnProjectCard
+                key={project.id}
+                project={project}
+                submission={submissionsById.get(project.returnId)}
+                isLoading={isLoadingReturns}
+                hasError={returnsError !== null}
+                index={index}
+                removeProject={removeProject}
+                handleDragStart={handleDragStart}
+                handleDrop={handleDrop}
+                handleDragEnd={handleDragEnd}
+                handlePointerDown={handlePointerDown}
+                handlePointerMove={handlePointerMove}
+                handlePointerUp={handlePointerUp}
+                handlePointerCancel={handlePointerCancel}
+              />
+            ) : (
+              <ProjectEditor
+                key={project.id}
+                project={project}
+                index={index}
+                updateProject={updateProject}
+                removeProject={removeProject}
+                handleDragStart={handleDragStart}
+                handleDrop={handleDrop}
+                handleDragEnd={handleDragEnd}
+                handlePointerDown={handlePointerDown}
+                handlePointerMove={handlePointerMove}
+                handlePointerUp={handlePointerUp}
+                handlePointerCancel={handlePointerCancel}
+              />
+            )
+          )}
         </div>
 
         {projects.length < 6 && (
@@ -153,6 +171,121 @@ type ProjectEditorProps = {
   handlePointerUp: (event: PointerEvent<HTMLElement>) => void;
   handlePointerCancel: (event: PointerEvent<HTMLElement>) => void;
 };
+
+type ProjectOrderProps = Pick<
+  ProjectEditorProps,
+  | "handleDragStart"
+  | "handleDrop"
+  | "handleDragEnd"
+  | "handlePointerDown"
+  | "handlePointerMove"
+  | "handlePointerUp"
+  | "handlePointerCancel"
+>;
+
+type GuideReturnProjectCardProps = ProjectOrderProps & {
+  project: GuideReturnPortfolioProject;
+  submission?: StudentGuideReturn;
+  isLoading: boolean;
+  hasError: boolean;
+  index: number;
+  removeProject: ProjectsStepProps["removeProject"];
+};
+
+function GuideReturnProjectCard({
+  project,
+  submission,
+  isLoading,
+  hasError,
+  index,
+  removeProject,
+  handleDragStart,
+  handleDrop,
+  handleDragEnd,
+  handlePointerDown,
+  handlePointerMove,
+  handlePointerUp,
+  handlePointerCancel,
+}: GuideReturnProjectCardProps) {
+  const title =
+    submission?.projectName ??
+    (isLoading
+      ? "Loading submitted project…"
+      : hasError
+        ? "Could not verify submitted project"
+        : "Submitted project unavailable");
+
+  return (
+    <article
+      className={styles.projectCard}
+      data-reorder-id={project.id}
+      onDrop={() => handleDrop(project.id)}
+      onDragEnd={handleDragEnd}
+    >
+      <div className={styles.projectHeader}>
+        <span className={styles.projectNumber}>
+          {String(index + 1).padStart(2, "0")}
+        </span>
+        <button
+          type="button"
+          className={styles.dragHandle}
+          draggable={true}
+          onDragStart={(event) => {
+            event.dataTransfer.setData("text/plain", project.id);
+            event.dataTransfer.effectAllowed = "move";
+            handleDragStart(project.id);
+          }}
+          onDragEnd={handleDragEnd}
+          onPointerDown={(event) => handlePointerDown(project.id, event)}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerCancel}
+          style={{ touchAction: "none" }}
+          aria-label={`Drag ${title} to reorder`}
+          title="Drag to reorder"
+        >
+          ⋮⋮
+        </button>
+        <button
+          type="button"
+          onClick={() => removeProject(project.id)}
+          className={styles.deleteButton}
+          aria-label={`Remove ${title}`}
+        >
+          Remove project
+        </button>
+      </div>
+
+      <div className={styles.guideReturnDetails}>
+        {submission?.imageUrl && (
+          // eslint-disable-next-line @next/next/no-img-element -- guide submissions may use externally hosted images
+          <img src={submission.imageUrl} alt="" />
+        )}
+        <div>
+          <span className={styles.guideReturnType}>Course submission</span>
+          <h3>{title}</h3>
+          {submission && (
+            <>
+              {(submission.guideTitle || submission.moduleNumber) && (
+                <p className={styles.submissionMetadata}>
+                  {[
+                    submission.guideTitle,
+                    submission.moduleNumber
+                      ? `Module ${submission.moduleNumber}`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              )}
+              {submission.description && <p>{submission.description}</p>}
+            </>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}
 
 function ProjectEditor({
   project,
@@ -209,6 +342,7 @@ function ProjectEditor({
         </span>
         <button
           type="button"
+          className={styles.dragHandle}
           draggable={true}
           onDragStart={(event) => {
             event.dataTransfer.setData("text/plain", project.id);

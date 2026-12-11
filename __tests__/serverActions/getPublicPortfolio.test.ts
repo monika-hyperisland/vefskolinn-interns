@@ -49,6 +49,7 @@ describe("getPublicPortfolio", () => {
   afterEach(async () => {
     await clearDatabase();
     jest.clearAllMocks();
+    jest.restoreAllMocks();
   });
 
   afterAll(async () => {
@@ -164,6 +165,38 @@ describe("getPublicPortfolio", () => {
     expect(result?.content.projects[1]).not.toHaveProperty("title");
     expect(result?.content.projects[0]).not.toHaveProperty("returnId");
     expect(result?.content.projects[1]).not.toHaveProperty("returnId");
+  });
+
+  it("returns null when resolving guide submissions fails", async () => {
+    const owner = await storePortfolio("public");
+    const ownReturn = await Return.create({
+      projectUrl: "https://example.com/source",
+      liveVersion: "https://example.com/live",
+      projectName: "My guide project",
+      comment: "The project description",
+      owner: owner._id,
+      guide: new Types.ObjectId(),
+    });
+    await Portfolio.updateOne(
+      { slug: SLUG },
+      {
+        $set: {
+          "content.projects": [
+            {
+              id: "guide-reference",
+              source: "guideReturn",
+              returnId: ownReturn._id.toString(),
+            },
+          ],
+        },
+      }
+    );
+    jest.spyOn(Return, "find").mockImplementationOnce(() => {
+      throw new Error("database unavailable");
+    });
+    jest.spyOn(console, "error").mockImplementation(() => {});
+
+    await expect(getPublicPortfolio(SLUG)).resolves.toBeNull();
   });
 
 });

@@ -2,16 +2,17 @@
  * @jest-environment node
  */
 
-import { auth } from "../../auth";
-import { Guide } from "models/guide";
-import { Return } from "models/return";
-import { getMyGuideReturns } from "serverActions/portfolio/getMyGuideReturns";
 import {
   clearDatabase,
   closeDatabase,
   connect,
   createDummyUser,
 } from "../__mocks__/mongoHandler";
+
+import { auth } from "../../auth";
+import { Guide } from "models/guide";
+import { Return } from "models/return";
+import { getMyGuideReturns } from "serverActions/portfolio/getMyGuideReturns";
 
 jest.mock("../../auth", () => ({
   auth: jest.fn(),

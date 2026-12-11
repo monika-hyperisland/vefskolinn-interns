@@ -40,50 +40,50 @@ export async function getPublicPortfolio(slug: string): Promise<PublicPortfolio 
       const isOwner = session?.user?.id === portfolio.studentId.toString();
       if (!isOwner) return null;
     }
+
+    const references = portfolio.content.projects.flatMap((project) =>
+      project.source === "guideReturn"
+        ? [{ projectId: project.id, returnId: project.returnId }]
+        : []
+    );
+    const referencedReturnIds = new Set(
+      references.map((reference) => reference.returnId)
+    );
+    const resolvedReturns: Record<string, ResolvedGuideReturn> = {};
+
+    if (referencedReturnIds.size > 0) {
+      const studentReturns = await getStudentGuideReturns(
+        portfolio.studentId.toString(),
+        [...referencedReturnIds]
+      );
+      const returnsById = new Map(studentReturns.map((item) => [item.id, item]));
+      for (const reference of references) {
+        const item = returnsById.get(reference.returnId);
+        if (!item) continue;
+        resolvedReturns[reference.projectId] = {
+          title: item.projectName,
+          description: item.description,
+          imageUrl: item.imageUrl,
+          projectUrl: item.projectUrl,
+          liveVersion: item.liveVersion,
+        };
+      }
+    }
+
+    const content: PublicPortfolioContent = {
+      ...portfolio.content,
+      projects: portfolio.content.projects.map((project) =>
+        project.source === "guideReturn"
+          ? { id: project.id, source: "guideReturn" }
+          : project
+      ),
+    };
+
+    return Object.keys(resolvedReturns).length > 0
+      ? { content, resolvedReturns }
+      : { content };
   } catch (error) {
     console.error("[getPublicPortfolio]", error);
     return null;
   }
-
-  const references = portfolio.content.projects.flatMap((project) =>
-    project.source === "guideReturn"
-      ? [{ projectId: project.id, returnId: project.returnId }]
-      : []
-  );
-  const referencedReturnIds = new Set(
-    references.map((reference) => reference.returnId)
-  );
-  const resolvedReturns: Record<string, ResolvedGuideReturn> = {};
-
-  if (referencedReturnIds.size > 0) {
-    const studentReturns = await getStudentGuideReturns(
-      portfolio.studentId.toString(),
-      [...referencedReturnIds]
-    );
-    const returnsById = new Map(studentReturns.map((item) => [item.id, item]));
-    for (const reference of references) {
-      const item = returnsById.get(reference.returnId);
-      if (!item) continue;
-      resolvedReturns[reference.projectId] = {
-        title: item.projectName,
-        description: item.description,
-        imageUrl: item.imageUrl,
-        projectUrl: item.projectUrl,
-        liveVersion: item.liveVersion,
-      };
-    }
-  }
-
-  const content: PublicPortfolioContent = {
-    ...portfolio.content,
-    projects: portfolio.content.projects.map((project) =>
-      project.source === "guideReturn"
-        ? { id: project.id, source: "guideReturn" }
-        : project
-    ),
-  };
-
-  return Object.keys(resolvedReturns).length > 0
-    ? { content, resolvedReturns }
-    : { content };
 }

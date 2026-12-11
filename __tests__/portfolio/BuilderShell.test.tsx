@@ -312,12 +312,15 @@ describe("Portfolio Builder shell", () => {
 
     expect(screen.getByText("1/6 selected")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Remove Guide project from portfolio" })
-    ).toHaveTextContent("1");
+      screen.getByRole("heading", { name: "Guide project" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Drag Guide project to reorder" })
+    ).toBeInTheDocument();
     expect(screen.queryByLabelText("Project title")).not.toBeInTheDocument();
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Remove Guide project from portfolio" })
+      screen.getByRole("button", { name: "Remove Guide project" })
     );
     expect(screen.getByText("0/6 selected")).toBeInTheDocument();
 

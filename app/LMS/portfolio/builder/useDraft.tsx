@@ -263,18 +263,7 @@ export function useDraft() {
       savedAt: new Date().toISOString(),
       content: {
         ...previous.content,
-        projects:
-          newProject.source === "guideReturn"
-            ? [
-                ...previous.content.projects.filter(
-                  (project) => project.source === "guideReturn"
-                ),
-                newProject,
-                ...previous.content.projects.filter(
-                  (project) => project.source !== "guideReturn"
-                ),
-              ]
-            : [...previous.content.projects, newProject],
+        projects: [...previous.content.projects, newProject],
       },
     }));
   };
